@@ -184,7 +184,7 @@ def consulta_defesa(agora):
 
     respostas = [pede(JANELA_H, "HOUR_1")]
     try:
-        curta = pede(4, "MINUTE_10")
+        curta = pede(4, "MIN_10")
         if not curta.get("errors"):
             respostas.append(curta)
     except Exception:
