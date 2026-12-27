@@ -9,16 +9,17 @@ Site para celular que mostra o nível do rio Santa Maria em Dom Pedrito (RS), se
 | Fonte | Papel | O que mede |
 |---|---|---|
 | [SACE, Serviço Geológico do Brasil](https://sace.sgb.gov.br/niveis/relatorio.php?bacia=uruguai&pm=68&s=328&sr=327) | oficial | nível na régua, em cm, a cada 15 minutos; chega em lotes, cerca de uma vez por hora |
-| [Defesa Civil RS, estação DCRS065](https://redehidrometeorologica.defesacivil.rs.gov.br/Estacao/DCRS-00065) | apoio | altitude da água, em metros, convertida para a régua do SACE |
+| [Defesa Civil RS, estação DCRS065](https://redehidrometeorologica.defesacivil.rs.gov.br/Estacao/DCRS-00065) | mais frequente | altitude da água, em metros, a cada 10 minutos, convertida para a régua do SACE |
 
 Cotas do SACE: atenção 9,40 m, alerta 10,20 m, inundação 11,00 m.
 
-O que o site mostra quando uma estação falha:
+Qual leitura aparece no site:
 
-- SACE sem medição há mais de 2 horas: entra a Defesa Civil, marcada como estimativa.
-- Defesa Civil fora: só o SACE, por até 3 horas.
-- As duas diferem mais de 15 cm: o SACE, com aviso para considerar o nível mais alto.
-- As duas paradas: "Sem medição recente", sem número em destaque.
+- Sempre a mais nova das duas estações, na régua do SACE, com a hora em destaque. Se uma parar, a outra segue sozinha.
+- Se as duas diferem mais de 15 cm no mesmo horário, fica o SACE, com aviso para considerar o nível mais alto.
+- Leitura com mais de 1 hora ganha o aviso "Leitura atrasada". Com mais de 3 horas, o número sai da tela: "Sem medição recente".
+
+A conversão da Defesa Civil é acertada a cada coleta pelas últimas horas em que as duas estações mediram. De 20 a 27/12/2026, com o rio acima de 10,20 m, a diferença ficou em até 2 cm, mesmo com o SACE 3 horas atrasado.
 
 ## Como funciona
 

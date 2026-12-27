@@ -27,8 +27,10 @@ ESTACAO = "DCRS-00065"
 
 JANELA_H = 72          # horas de histórico enviadas ao site
 MAX_CM = 2000          # acima disso a leitura é descartada
-SALTO_CM = 100         # salto entre duas leituras seguidas que precisa de confirmação
+SALTO_CM = 15          # salto entre duas leituras que precisa de confirmação:
+SALTO_CM_HORA = 40     #   15 cm mais 40 cm por hora de intervalo (o rio subiu no máximo 16 cm/h)
 MAX_DIVERGENCIA = 15   # cm; acima disso o site avisa que as duas estações não batem
+MAX_VARIACAO = 12      # cm; quanto a diferença entre elas pode mudar em 6 h (na cheia de 12/2026 foi até 9)
 
 # Diferença entre a altitude (Defesa Civil) e a régua (SACE), em metros, conforme o nível.
 # Tirada de 175 leituras horárias das duas estações entre 20 e 27/12/2026.
@@ -78,15 +80,35 @@ def limpa_nivel(serie, agora):
     Um salto na última leitura só entra quando a leitura seguinte confirmar.
     """
     serie = [(t, v) for t, v in serie if 0 < v <= MAX_CM and t <= agora + 600]
+    salta = lambda a, b: abs(b[1] - a[1]) > SALTO_CM + SALTO_CM_HORA * abs(b[0] - a[0]) / 3600
     boa = []
-    for i, (t, v) in enumerate(serie):
-        antes = boa[-1][1] if boa else None
-        depois = serie[i + 1][1] if i + 1 < len(serie) else None
-        if antes is not None and abs(v - antes) > SALTO_CM:
-            if depois is None or abs(depois - v) > SALTO_CM:
-                continue
-        boa.append((t, v))
+    for i, p in enumerate(serie):
+        if boa and salta(boa[-1], p) and (i + 1 == len(serie) or salta(p, serie[i + 1])):
+            continue
+        boa.append(p)
     return boa
+
+
+def compara(defesa, sace):
+    """Compara as duas estações nos horários em que as duas mediram.
+
+    Devolve (acerto, batem). O acerto, em cm, encosta a leitura da Defesa Civil na régua do
+    SACE pela última hora em comum: assim a troca de estação não cria degrau, e o rio não
+    parece ter subido, baixado ou parado só porque a fonte mudou.
+    "batem" é falso quando a diferença é grande, muda demais ou uma estação travou.
+    """
+    oficial = dict(map(tuple, sace))
+    pares = [(t, v, oficial[t]) for t, v in defesa if t in oficial]
+    if not pares:
+        return None, True
+    fim = pares[-1][0]
+    ultimas = lambda h: [p for p in pares if p[0] >= fim - h * 3600]
+    andou = lambda i: max(p[i] for p in ultimas(3)) - min(p[i] for p in ultimas(3))
+    acerto = statistics.median(v - s for _, v, s in ultimas(1))
+    dif = [v - s for _, v, s in ultimas(6)]
+    menos, mais = sorted((andou(1), andou(2)))
+    travou = len(ultimas(3)) >= 4 and menos <= 1 and mais >= 6
+    return acerto, abs(acerto) <= MAX_DIVERGENCIA and max(dif) - min(dif) <= MAX_VARIACAO and not travou
 
 
 def diferenca(alt):
@@ -148,11 +170,7 @@ def bloco_defesa(respostas, sace, agora):
     limpos = limpa_nivel(sorted((t, converte(a)) for t, a in pontos.items()), agora)
     if not limpos:
         raise ValueError("Defesa Civil sem leituras")
-    # Compara com o SACE nos mesmos horários das últimas horas e corrige o que sobrar.
-    oficial = dict(map(tuple, sace["serie"])) if sace else {}
-    pares = [v - oficial[t] for t, v in limpos if t in oficial][-8:]
-    div = statistics.median(pares) if pares else None
-    confiavel = div is None or abs(div) <= MAX_DIVERGENCIA
+    div, confiavel = compara(limpos, sace["serie"] if sace else [])
     ajuste = (div or 0) if confiavel else 0
     fim = limpos[-1][0]
     return {
