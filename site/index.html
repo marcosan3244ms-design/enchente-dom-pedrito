@@ -346,7 +346,7 @@ td:nth-child(2),th:nth-child(2){text-align:right;padding-right:24px}
     <div>
       <p style="margin-bottom:10px">O número grande é sempre a leitura mais nova das duas estações, na régua do SACE.</p>
       <p><b>Medição oficial:</b> <a href="https://sace.sgb.gov.br/niveis/relatorio.php?bacia=uruguai&amp;pm=68&amp;s=328&amp;sr=327">SACE, do Serviço Geológico do Brasil</a>, na régua de Dom Pedrito. Mede a cada 15 minutos, mas as leituras chegam em lotes, cerca de uma vez por hora.</p>
-      <p style="margin-top:10px"><b>Mais frequente:</b> <a href="https://redehidrometeorologica.defesacivil.rs.gov.br/Estacao/DCRS-00065">estação da Defesa Civil RS</a>, a cada 10 minutos. Ela mede em altitude, e o app converte para a régua do SACE. Nesta cheia, com o rio acima de 10,20 m, as duas diferiram até 2 cm. <span id="altitude"></span></p>
+      <p style="margin-top:10px"><b>Mais frequente:</b> <a href="https://redehidrometeorologica.defesacivil.rs.gov.br/Estacao/DCRS-00065">estação da Defesa Civil RS</a>, a cada 10 minutos. Ela mede em altitude, e o app corrige para a régua do SACE. Nesta cheia, com o rio acima de 10,20 m, a leitura corrigida ficou a até 3 cm da medição do SACE. <span id="altitude"></span></p>
     </div>
     <div>
       <p><b>Cotas:</b> atenção 9,40 m, alerta 10,20 m, inundação 11,00 m.</p>
@@ -406,19 +406,20 @@ function ritmo(s) {
 const VALE = 10800;   // 3 h: depois disso a leitura não serve para decidir
 function calcula(d, ag) {
   const s = d.sace.serie || [], f = d.defesa.serie || [], us = ult(s), uf = ult(f);
-  const is = us ? ag - us[0] : 1e9, idf = uf ? ag - uf[0] : 1e9, bate = d.defesa.confiavel !== false;
+  const is = us ? ag - us[0] : 1e9, idf = uf ? ag - uf[0] : 1e9, caso = idf <= VALE && d.defesa.situacao || 'ok';
   // Vale sempre a leitura mais nova das duas estações, na régua do SACE. No empate fica o SACE.
-  // Exceção: se as duas não batem, fica o SACE enquanto ele tiver leitura das últimas 3 h.
-  const fonte = is <= VALE && (is <= idf || !bate) ? 'sace' : idf <= VALE ? 'defesa' : null;
+  // Exceções: se as duas não batem ou a Defesa Civil travou, fica o SACE enquanto ele tiver leitura
+  // das últimas 3 h; se o SACE travou, fica a Defesa Civil.
+  const fonte = caso !== 'sace_travou' && is <= VALE && (is <= idf || caso !== 'ok') ? 'sace' : idf <= VALE ? 'defesa' : null;
   const u = fonte === 'sace' ? us : fonte === 'defesa' ? uf : null;
-  const e = {ag, s, f, us, uf, fonte, u, sit: u ? situ(u[1]) : 'semdado'};
-  e.diverge = !bate && idf <= VALE;
+  const e = {ag, us, uf, fonte, u, caso, sit: u ? situ(u[1]) : 'semdado'};
   // Uma linha só, no padrão do SACE: as medições dele e, depois da última, as da Defesa Civil já
   // acertadas pela régua dele. O número, a tendência e o gráfico saem dela.
-  e.cauda = e.diverge ? [] : f.filter(p => !us || p[0] > us[0]);
-  const r = u ? ritmo(s.concat(e.cauda)) : null;
+  e.s = caso === 'sace_travou' ? [] : s;
+  e.cauda = caso === 'sace_travou' ? f : caso === 'ok' ? f.filter(p => !us || p[0] > us[0]) : [];
+  const r = u && caso !== 'diferem' && !(caso === 'defesa_travou' && fonte === 'defesa') ? ritmo(e.s.concat(e.cauda)) : null;
   e.r = r;
-  e.sentido = r === null || e.diverge ? '' : r >= 1 ? 'sobe' : r <= -1 ? 'desce' : 'para';
+  e.sentido = r === null ? '' : r >= 1 ? 'sobe' : r <= -1 ? 'desce' : 'para';
   e.tend = {'':'', sobe:`Subindo ${Math.round(r)} cm por hora`, desce:`Baixando ${Math.round(-r)} cm por hora`, para:'Estável nas últimas 3\u00a0horas'}[e.sentido];
   if (u) {
     const n = u[1];
@@ -487,10 +488,12 @@ function topo() {
   }
   const outra = (nome, p) => `<b>${nome}:</b> ` + (p && ag - p[0] <= VALE ? `${metros(p[1])} m às ${hora(p[0])} de ${dia(p[0], ag)}` : p ? `sem leitura desde ${hora(p[0])} de ${dia(p[0], ag)}` : 'sem leitura agora');
   $('oficial').innerHTML = !u ? '<b>Sem leitura nas últimas 3 horas</b>'
-    : `<b>${E.diverge ? 'Leitura na tela' : 'Estação mais atualizada'}:</b> ` + (E.fonte === 'defesa' ? 'Defesa Civil RS, na régua do SACE' : 'SACE, medição oficial');
+    : `<b>${E.caso === 'ok' ? 'Estação mais atualizada' : 'Leitura na tela'}:</b> ` + (E.fonte === 'defesa' ? 'Defesa Civil RS, na régua do SACE' : 'SACE, medição oficial');
   $('apoio').innerHTML = !u ? ''
-    : E.diverge && E.fonte === 'sace' ? `<b>As duas estações não batem:</b> a Defesa Civil RS marca ${metros(uf[1])} m às ${hora(uf[0])}. Na dúvida, considere o nível mais alto.`
-    : E.diverge ? '<b>Confirme com a Defesa Civil:</b> na última comparação, esta estação não bateu com o SACE.'
+    : E.caso === 'sace_travou' ? `<b>O SACE repete ${metros(us[1])} m enquanto o rio anda.</b> Confirme com a Defesa Civil.`
+    : E.caso === 'defesa_travou' ? (E.fonte === 'sace' ? '<b>A estação da Defesa Civil RS travou.</b> Vale a medição do SACE.' : '<b>Esta estação travou e o SACE não mediu.</b> Confirme com a Defesa Civil.')
+    : E.caso === 'diferem' ? (E.fonte === 'sace' ? `<b>As duas estações não batem:</b> a Defesa Civil RS marca ${metros(uf[1])} m às ${hora(uf[0])}. Na dúvida, considere o nível mais alto.`
+      : '<b>Confirme com a Defesa Civil:</b> na última comparação, esta estação não bateu com o SACE.')
     : E.fonte === 'defesa' ? outra('SACE, medição oficial', us) : outra('Defesa Civil RS', uf);
   if (!rede) $('apoio').innerHTML += ' <b>Você está sem internet. Este é o último dado recebido.</b>';
   document.title = u ? `${metros(u[1])} m às ${hora(u[0])}, ${NOMES[E.sit].toLowerCase()}: rio em Dom Pedrito` : 'Nível do rio em Dom Pedrito';
@@ -543,7 +546,7 @@ function curva() {
 }
 function mira(i) {
   if (!G) return; G.i = Math.max(0, Math.min(G.tudo.length - 1, i));
-  const p = G.tudo[G.i], est = !E.us || p[0] > E.us[0];
+  const p = G.tudo[G.i], est = E.cauda.includes(p);
   $('mira').innerHTML = `<path d="M${G.X(p[0])} ${G.t}V${G.H - G.b}" stroke="var(--tinta)"/><circle cx="${G.X(p[0])}" cy="${G.Y(p[1])}" r="6" fill="var(--tinta)" stroke="var(--fundo)" stroke-width="2"/>`;
   $('leitura').textContent = `${semana(p[0])} ${data(p[0])}, ${hora(p[0])}: ${metros(p[1])} m${est ? ' (Defesa Civil RS)' : ''}`;
 }
@@ -560,7 +563,7 @@ $('periodo').addEventListener('click', ev => {
   $('leitura').textContent = 'Toque no gráfico para ver cada hora'; frase(); curva();
 });
 function tabela() {
-  const marco = p => { const q = partes(p[0]); return q.minute === '00' && +q.hour%3 === 0; }, us = E.us, v = E.s.filter(marco);
+  const marco = p => { const q = partes(p[0]); return q.minute === '00' && +q.hour%3 === 0; }, us = ult(E.s), v = E.s.filter(marco);
   if (us && (!v.length || ult(v)[0] !== us[0])) v.push(us);
   const novas = E.cauda.filter(p => marco(p) || p === E.u); v.push(...novas);
   $('linhas').innerHTML = v.reverse().map(p => `<tr><td>${semana(p[0])} ${data(p[0])}, ${hora(p[0])}${novas.includes(p) ? ' (Defesa Civil RS)' : ''}</td><td>${metros(p[1])} m</td><td>${NOMES[situ(p[1])]}</td></tr>`).join('');
@@ -747,7 +750,7 @@ function mostra() {
   const ex = CFG.previa ? $('exemplo').value : '';
   if (ex === 'semdado') ag += 6*3600;
   else if (ex === 'semsace') { const f = ult(D.sace.serie)[0] - 5*3600; d = {...D, sace:{...D.sace, serie:D.sace.serie.filter(p => p[0] <= f)}}; }
-  else if (ex === 'diverge') d = {...D, defesa:{...D.defesa, confiavel:false, serie:D.defesa.serie.map(([t, v]) => [t, v + 40])}};
+  else if (ex === 'diverge') d = {...D, defesa:{...D.defesa, situacao:'diferem', serie:D.defesa.serie.map(([t, v]) => [t, v + 40])}};
   else if (ex && ex !== 'placa') { const [u, r] = {normal:[424,0], atencao:[968,8], alerta:[1046,11], baixando:[1085,-6]}[ex], f = ult(D.sace.serie)[0], g = s => s.map(([t]) => [t, Math.round(Math.min(1240, Math.max(410, u + r*(t - f)/3600)))]); d = {...D, sace:{...D.sace, serie:g(D.sace.serie)}, defesa:{...D.defesa, serie:g(D.defesa.serie)}}; }
   E = calcula(d, ag); E.exemplo = !!ex;
   P = ex === 'placa' ? {id:'exemplo', nome:'Placa de exemplo', cota_cm:1150} : PONTOS.find(p => p.id === new URLSearchParams(location.search).get('p')) || null;
@@ -757,7 +760,7 @@ function mostra() {
   const c = d.sace; $('chuva').textContent = !ex && c.chuva24 !== null && c.chuva24 !== undefined ? `Choveu ${String(c.chuva72).replace('.',',')} mm em três dias na estação, ${String(c.chuva24).replace('.',',')} mm nas últimas 24 horas.` : '';
   $('altitude').textContent = !ex && d.defesa.altitude_m ? `Altitude da água na estação: ${String(d.defesa.altitude_m).replace('.',',')} m às ${hora(d.defesa.medido_em)} de ${data(d.defesa.medido_em)}.` : '';
   $('passos').innerHTML = FAZER[E.sit].map(t => `<li>${t}</li>`).join('');
-  $('volta').hidden = !(E.sit === 'inundacao' || E.s.some(p => p[1] >= 1100));
+  $('volta').hidden = !(E.sit === 'inundacao' || E.s.concat(E.cauda).some(p => p[1] >= 1100));
   $('zap').href = 'https://wa.me/?text=' + encodeURIComponent(mensagem());
   carta();
 }

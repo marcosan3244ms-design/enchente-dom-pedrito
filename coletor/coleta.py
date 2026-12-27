@@ -92,23 +92,43 @@ def limpa_nivel(serie, agora):
 def compara(defesa, sace):
     """Compara as duas estações nos horários em que as duas mediram.
 
-    Devolve (acerto, batem). O acerto, em cm, encosta a leitura da Defesa Civil na régua do
-    SACE pela última hora em comum: assim a troca de estação não cria degrau, e o rio não
-    parece ter subido, baixado ou parado só porque a fonte mudou.
-    "batem" é falso quando a diferença é grande, muda demais ou uma estação travou.
+    Devolve (diferença, acerto, situação). O acerto, em cm, encosta a leitura da Defesa Civil
+    na régua do SACE pela última hora em comum: assim a troca de estação não cria degrau, e o
+    rio não parece ter subido, baixado ou parado só porque a fonte mudou.
+
+    Situação: "ok"; "diferem", quando a diferença é grande ou muda demais; "sace_travou" ou
+    "defesa_travou", quando uma repete o mesmo número enquanto a outra anda.
     """
     oficial = dict(map(tuple, sace))
     pares = [(t, v, oficial[t]) for t, v in defesa if t in oficial]
     if not pares:
-        return None, True
+        return None, 0, "ok"
     fim = pares[-1][0]
     ultimas = lambda h: [p for p in pares if p[0] >= fim - h * 3600]
-    andou = lambda i: max(p[i] for p in ultimas(3)) - min(p[i] for p in ultimas(3))
-    acerto = statistics.median(v - s for _, v, s in ultimas(1))
-    dif = [v - s for _, v, s in ultimas(6)]
-    menos, mais = sorted((andou(1), andou(2)))
-    travou = len(ultimas(3)) >= 4 and menos <= 1 and mais >= 6
-    return acerto, abs(acerto) <= MAX_DIVERGENCIA and max(dif) - min(dif) <= MAX_VARIACAO and not travou
+    meio = lambda ps: statistics.median(v - s for _, v, s in ps)
+    dif = meio(ultimas(1))
+
+    def presa(i, j):
+        """Desde quando a estação i repete o mesmo número (até 1 cm) enquanto a j anda; None se não."""
+        desde, vistos = fim, []
+        for p in reversed([p for p in pares if p[0] >= fim - 48 * 3600]):
+            if abs(p[i] - pares[-1][i]) > 1:
+                break
+            desde = p[0]
+            vistos.append(p[j])
+        horas = (fim - desde) / 3600
+        return desde if horas >= 1.5 and max(vistos) - min(vistos) >= (6 if horas >= 3 else 10) else None
+
+    if presa(1, 2) is not None:
+        return dif, 0, "defesa_travou"
+    desde = presa(2, 1)
+    if desde is not None:   # vale o acerto de antes de o SACE travar
+        antes = meio([p for p in pares if desde - 3 * 3600 <= p[0] <= desde])
+        return dif, antes if abs(antes) <= MAX_DIVERGENCIA else 0, "sace_travou"
+    seis = [v - s for _, v, s in ultimas(6)]
+    if abs(dif) > MAX_DIVERGENCIA or max(seis) - min(seis) > MAX_VARIACAO:
+        return dif, 0, "diferem"
+    return dif, dif, "ok"
 
 
 def diferenca(alt):
@@ -170,8 +190,7 @@ def bloco_defesa(respostas, sace, agora):
     limpos = limpa_nivel(sorted((t, converte(a)) for t, a in pontos.items()), agora)
     if not limpos:
         raise ValueError("Defesa Civil sem leituras")
-    div, confiavel = compara(limpos, sace["serie"] if sace else [])
-    ajuste = (div or 0) if confiavel else 0
+    div, ajuste, situacao = compara(limpos, sace["serie"] if sace else [])
     fim = limpos[-1][0]
     return {
         "ok": True,
@@ -179,7 +198,7 @@ def bloco_defesa(respostas, sace, agora):
         "altitude_m": round(pontos[fim], 2),
         "medido_em": fim,
         "divergencia_cm": None if div is None else round(div),
-        "confiavel": confiavel,
+        "situacao": situacao,
     }
 
 

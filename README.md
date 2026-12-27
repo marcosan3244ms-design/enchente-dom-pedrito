@@ -16,10 +16,12 @@ Cotas do SACE: atenção 9,40 m, alerta 10,20 m, inundação 11,00 m.
 Qual leitura aparece no site:
 
 - Sempre a mais nova das duas estações, na régua do SACE, com a hora em destaque. Se uma parar, a outra segue sozinha.
-- Se as duas diferem mais de 15 cm no mesmo horário, fica o SACE, com aviso para considerar o nível mais alto.
+- Se as duas não batem (mais de 15 cm no mesmo horário, ou diferença que muda mais de 12 cm em 6 horas), fica o SACE, com aviso para considerar o nível mais alto.
+- Se uma estação repete o mesmo número enquanto a outra anda, vale a outra, com aviso.
+- A tendência (subindo, baixando, estável) e o gráfico usam uma linha só: o SACE e, depois da última medição dele, a Defesa Civil acertada pela régua dele.
 - Leitura com mais de 1 hora ganha o aviso "Leitura atrasada". Com mais de 3 horas, o número sai da tela: "Sem medição recente".
 
-A conversão da Defesa Civil é acertada a cada coleta pelas últimas horas em que as duas estações mediram. De 20 a 27/12/2026, com o rio acima de 10,20 m, a diferença ficou em até 2 cm, mesmo com o SACE 3 horas atrasado.
+A leitura da Defesa Civil é corrigida a cada coleta pela última hora em que as duas estações mediram, para a troca de estação não criar degrau. De 24 a 27/12/2026, ela ficou a até 5 cm da medição do SACE; com o rio acima de 10,20 m, a até 3 cm, mesmo com o SACE 3 horas atrasado.
 
 ## Como funciona
 

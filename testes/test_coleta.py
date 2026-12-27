@@ -81,9 +81,54 @@ class Coleta(unittest.TestCase):
             for i in r["data"]["historic"]["items"]:
                 i["rio_nivel"] += 0.4
         d = self.dados(defesa=lambda: resp)
-        self.assertFalse(d["defesa"]["confiavel"])
+        self.assertEqual(d["defesa"]["situacao"], "diferem")
         self.assertAlmostEqual(d["defesa"]["divergencia_cm"], 40, delta=4)
         self.assertAlmostEqual(d["defesa"]["serie"][-1][1], 1237, delta=4)  # sem ajuste que esconda a diferença
+
+
+class Comparacao(unittest.TestCase):
+    """Rio subindo 10 cm por hora; as duas estações medem de 30 em 30 minutos."""
+    HORA = 3600
+
+    def setUp(self):
+        self.sace = [(i * 1800, 1000 + 5 * i) for i in range(17)]            # 8 horas
+        self.defesa = [(t, v + 3.0) for t, v in self.sace]                    # 3 cm a mais, sempre
+
+    def trava(self, serie, horas):
+        fim = serie[-1][0] - horas * self.HORA
+        preso = dict(serie)[fim]
+        return [(t, v if t <= fim else preso) for t, v in serie]
+
+    def test_acerto_encosta_na_regua_do_sace(self):
+        self.assertEqual(coleta.compara(self.defesa, self.sace), (3, 3, "ok"))
+
+    def test_troca_de_estacao_nao_cria_degrau(self):
+        # a diferença muda de 3 para 7 cm na última hora: o acerto acompanha
+        defesa = [(t, v + (7.0 if t >= 7 * self.HORA else 3.0)) for t, v in self.sace]
+        _, acerto, situacao = coleta.compara(defesa, self.sace)
+        self.assertEqual(situacao, "ok")
+        self.assertEqual(defesa[-1][1] - acerto, self.sace[-1][1])
+
+    def test_defesa_travada_nao_vira_rio_parado(self):
+        self.assertEqual(coleta.compara(self.trava(self.defesa, 3), self.sace)[2], "defesa_travou")
+
+    def test_sace_travado_usa_o_acerto_de_antes(self):
+        dif, acerto, situacao = coleta.compara(self.defesa, self.trava(self.sace, 3))
+        self.assertEqual(situacao, "sace_travou")
+        self.assertEqual(acerto, 3)
+        self.assertGreater(dif, 15)
+
+    def test_sace_travado_ha_muito_tempo_continua_marcado(self):
+        sace = [(i * 1800, 1000 + i) for i in range(49)]                      # 24 h, 2 cm por hora
+        defesa = [(t, v + 3.0) for t, v in sace]
+        self.assertEqual(coleta.compara(defesa, self.trava(sace, 14))[1:], (3, "sace_travou"))
+
+    def test_rio_parado_nas_duas_e_normal(self):
+        parado = [(t, 1198) for t, _ in self.sace]
+        self.assertEqual(coleta.compara([(t, v + 1.0) for t, v in parado], parado), (1, 1, "ok"))
+
+    def test_sem_horario_em_comum(self):
+        self.assertEqual(coleta.compara([(900, 1000.0)], self.sace[1:]), (None, 0, "ok"))
 
 
 if __name__ == "__main__":
