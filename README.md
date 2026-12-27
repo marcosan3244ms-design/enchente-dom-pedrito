@@ -35,8 +35,10 @@ A página busca dados novos a cada 2 minutos enquanto está aberta e abre sem in
 No bloco `CFG`, no começo do arquivo:
 
 - `teste`: mude para `false` quando a Defesa Civil validar.
-- `cadastroConfirmado`: mude para `true` quando a Defesa Civil aceitar receber as mensagens. Antes disso as três ações (avisar que a água chegou, pedir ajuda e receber avisos) não aparecem no site.
-- `whatsapp` e `whatsappNome`: número que recebe as mensagens.
+- `whatsapp` e `whatsappNome`: número que recebe os pedidos de ajuda. Hoje é o da Defesa Civil de Dom Pedrito, publicado pela Prefeitura.
+- `cadastroConfirmado`: mude para `true` se a Defesa Civil quiser receber também avisos de "a água chegou aqui" e cadastros por endereço. Até lá, só o pedido de ajuda aparece.
+
+O endereço do site com `#ajuda` no fim abre direto no pedido de ajuda. Um toque pega a localização e abre o WhatsApp com a mensagem pronta; quem envia é a pessoa.
 
 ## Placas com QR code
 

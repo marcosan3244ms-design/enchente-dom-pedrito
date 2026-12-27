@@ -50,10 +50,10 @@ const CFG = {
   url: '{{URL}}',              // endereço público do site; vazio na prévia
   previa: false,               // true: dados congelados e exemplos das outras situações
   teste: true,                 // mostra "Versão de teste" até a Defesa Civil validar
-  cadastro: true,              // avisar da água, pedir ajuda e receber avisos pelo WhatsApp
+  cadastro: true,              // avisar que a água chegou e receber avisos pelo endereço (além do pedido de ajuda)
   whatsapp: '5553999061692',   // número que recebe os cadastros
   whatsappNome: 'Defesa Civil de Dom Pedrito',
-  cadastroConfirmado: false    // true quando a Defesa Civil aceitar; antes disso essas ações só aparecem na prévia
+  cadastroConfirmado: false    // true quando a Defesa Civil aceitar; antes disso só o pedido de ajuda aparece
 };
 </script>
 </head>
@@ -120,6 +120,54 @@ const CFG = {
 </section>
 
 <style>
+#ajuda .grade{display:grid;gap:14px 56px;margin-top:18px}
+#ligar{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start}
+#ligar a{display:grid;gap:4px;padding:14px 16px;border-radius:8px;background:var(--tinta);color:var(--fundo);text-decoration:none;font-weight:600;line-height:1.2}
+#ligar b{font:700 clamp(48px,14vw,64px)/.95 "Barlow Condensed","Arial Narrow",sans-serif}
+#pede{width:100%;min-height:76px;background:#c3161f;border-color:#c3161f;color:#fff;font:700 30px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;border-radius:8px;text-align:center}
+#pede-num{margin-top:8px;font-weight:600}
+#pede-diz{font-weight:600;min-height:1.5em}
+#mais{margin-top:4px}
+#mais form{display:grid;gap:14px;padding-top:6px}
+#mais input,#mais select{margin-top:6px}
+#mais label small{font-weight:400;color:var(--fraca)}
+#recado{background:#d8f5cf;color:#10240c;border-radius:4px 16px 16px 16px;padding:14px 18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4;margin-top:16px}
+#barra{position:fixed;inset:auto 0 0;z-index:5;display:grid;grid-template-columns:1fr 1.5fr;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:var(--fundo);border-top:1px solid var(--traco)}
+#barra a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:8px;background:var(--tinta);color:var(--fundo);text-decoration:none;font:700 23px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;text-align:center}
+#barra a+a{background:#c3161f;color:#fff}
+@media(max-width:799px){body{padding-bottom:76px}}
+@media(min-width:800px){#barra{display:none}#ajuda .grade{grid-template-columns:1fr 1fr}}
+</style>
+<section class="banda" id="ajuda">
+  <div class="miolo">
+    <h2>Precisa de ajuda?</h2>
+    <p style="margin-top:8px;max-width:60ch">Se alguém corre perigo, ligue primeiro. A mensagem pode demorar a ser lida.</p>
+    <div class="grade">
+      <div id="ligar">
+        <a href="tel:193"><b>193</b>Ligar para os Bombeiros</a>
+        <a href="tel:190"><b>190</b>Ligar para a Brigada Militar</a>
+      </div>
+      <div>
+        <a class="botao" id="pede" href="https://wa.me/5553999061692?text=PRECISO%20DE%20AJUDA.%20Estou%20em%3A%20" target="_blank" rel="noopener">Pedir ajuda no WhatsApp</a>
+        <p id="pede-num"></p>
+        <p id="pede-diz" role="status"></p>
+        <details id="mais"><summary>Informar endereço e quantas pessoas são</summary>
+          <form id="dados" novalidate>
+            <label for="d-rua">Rua e número<input id="d-rua" autocomplete="street-address" maxlength="90"></label>
+            <label for="d-bairro">Bairro<input id="d-bairro" list="bairros" maxlength="50"></label>
+            <label for="d-pessoas">Quantas pessoas?<input id="d-pessoas" inputmode="numeric" maxlength="4"></label>
+            <label for="d-obs">Alguém com dificuldade para sair? <small>(se quiser)</small><input id="d-obs" maxlength="120"></label>
+            <label for="d-agua">Até onde a água está?<select id="d-agua"><option value="">Escolha</option><option>Ainda não chegou</option><option>Chegou na rua</option><option>Chegou no pátio</option><option>Entrou em casa</option></select></label>
+          </form>
+        </details>
+        <p id="recado" aria-label="Mensagem que será enviada"></p>
+        <p class="fonte">Sua localização e seu endereço seguem só na sua mensagem. Este app não guarda nada.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
 #ponto{background:#fff;color:#14191c;border-bottom:1px solid var(--traco)}
 #ponto .miolo{padding-block:18px;display:grid;gap:2px;font-size:19px;line-height:1.35}
 #ponto b{font:700 30px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
@@ -145,16 +193,15 @@ const CFG = {
 #falta{color:#b8141d;font-weight:600}
 :root[data-theme=dark] #falta{color:#ff8a8a}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) #falta{color:#ff8a8a}}
-@media(min-width:800px){#escolhas{grid-template-columns:repeat(3,1fr)}#acao .dois{grid-template-columns:1fr 1fr}#ficha{grid-template-columns:1fr 1fr}#ficha>*{grid-column:1/-1}#ficha>.meia{grid-column:auto}}
+@media(min-width:800px){#escolhas{grid-template-columns:repeat(2,1fr)}#acao .dois{grid-template-columns:1fr 1fr}#ficha{grid-template-columns:1fr 1fr}#ficha>*{grid-column:1/-1}#ficha>.meia{grid-column:auto}}
 </style>
 <section id="ponto" hidden aria-label="Este ponto da cidade"><div class="miolo"><b id="ponto-nome"></b><span id="ponto-txt"></span></div></section>
 <section class="banda" id="acao">
   <div class="miolo">
-    <h2>O que você precisa?</h2>
+    <h2>Avise a Defesa Civil</h2>
     <p id="confirma" style="margin-top:8px;max-width:62ch;font-weight:600">Em teste: as mensagens só valem depois que a Defesa Civil confirmar que vai receber.</p>
     <fieldset id="escolhas"><legend style="position:absolute;clip-path:inset(50%)">Escolha</legend>
       <label><input type="radio" name="acao" id="a-agua" value="agua" checked>A água chegou aqui</label>
-      <label><input type="radio" name="acao" id="a-ajuda" value="ajuda">Preciso de ajuda</label>
       <label><input type="radio" name="acao" id="a-aviso" value="aviso">Quero receber avisos</label>
     </fieldset>
     <div id="urgente" hidden><p>Se alguém corre perigo, ligue primeiro. A mensagem pode demorar a ser lida.</p><a class="botao" href="tel:193">Ligar 193, Bombeiros</a></div>
@@ -183,18 +230,11 @@ const CFG = {
 
 <style>
 #fazer{background:var(--faixa)}
-#fazer .miolo{display:grid;gap:32px 56px}
 #passos,#depois{padding-left:0;list-style:none;margin-top:18px;display:grid;gap:12px;font-size:19px;line-height:1.4}
 #passos li,#depois li{padding-left:22px;position:relative}
 #passos li::before,#depois li::before{content:"";position:absolute;left:0;top:.52em;width:10px;height:10px;background:var(--tinta)}
 #volta{margin-top:26px}
-#fones{display:grid;gap:10px;align-content:start}
-#fones a{display:grid;grid-template-columns:auto 1fr;gap:0 16px;align-items:center;padding:12px 18px;border-radius:6px;background:var(--tinta);color:var(--fundo);text-decoration:none;font-weight:600;line-height:1.25}
-#fones a b{font:700 44px/1 "Barlow Condensed","Arial Narrow",sans-serif}
-#fones a.longo{grid-template-columns:1fr}
-#fones a.longo b{font-size:34px}
 .fonte{color:var(--fraca);font-size:15px;margin-top:18px}
-@media(min-width:800px){#fazer .miolo{grid-template-columns:1.5fr 1fr}}
 </style>
 <section class="banda" id="fazer">
   <div class="miolo">
@@ -205,12 +245,6 @@ const CFG = {
         <ul id="depois"><li>Antes de voltar, confira a estrutura e a parte elétrica da casa.</li><li>Lave a casa e tudo o que teve contato com a água.</li></ul>
       </div>
       <p class="fonte">Orientações do <a href="https://defesacivil.rs.gov.br/upload/arquivos/202602/25125029-folder-inundacao.pdf">folheto de inundação da Defesa Civil RS</a>.</p>
-    </div>
-    <div id="fones">
-      <h3>Em perigo, ligue</h3>
-      <a href="tel:193"><b>193</b> Bombeiros</a>
-      <a href="tel:190"><b>190</b> Brigada Militar</a>
-      <a class="longo" href="https://wa.me/5553999061692"><b>(53) 99906-1692</b> Defesa Civil de Dom Pedrito, WhatsApp</a>
     </div>
   </div>
 </section>
@@ -316,6 +350,7 @@ td:nth-child(2),th:nth-child(2){text-align:right;padding-right:24px}
   </div>
 </footer>
 </main>
+<nav id="barra" aria-label="Ajuda"><a href="tel:193">Ligar 193</a><a href="#ajuda">Pedir ajuda</a></nav>
 
 <script src="qrcode.js" defer></script>
 <script>
@@ -520,7 +555,7 @@ const link = () => publico ? SITE : '(o endereço do site entra aqui)';
 function mensagem() {
   const {u} = E;
   if (!u) return `Rio Santa Maria, Dom Pedrito: sem medição recente. Em perigo, ligue 193.\n${link()}`;
-  return `*Rio Santa Maria, Dom Pedrito*\n*${metros(u[1])} m, ${NOMES[E.sit].toLowerCase()}*\nMedição das ${hora(u[0])} de ${data(u[0])}. ${E.rel}. ${E.tend ? E.tend + '.' : ''}\n\nVeja o nível de agora: ${link()}\nEm perigo, ligue 193.`;
+  return `*Rio Santa Maria, Dom Pedrito*\n*${metros(u[1])} m, ${NOMES[E.sit].toLowerCase()}*\nMedição das ${hora(u[0])} de ${data(u[0])}. ${E.rel}. ${E.tend ? E.tend + '.' : ''}\n\nVeja o nível de agora: ${link()}\nPrecisa de ajuda? Ligue 193 ou peça aqui: ${publico ? SITE + '#ajuda' : link()}`;
 }
 const legenda = () => mensagem().replace(/\*/g, '') + `\n\nFonte: SACE, Serviço Geológico do Brasil.\n#DomPedrito #RioSantaMaria #DefesaCivil`;
 async function copia(txt, onde) {
@@ -558,7 +593,7 @@ function carta() {
     let y = escreve(x, pt ? 'A água chegou aqui?' : 'O rio está subindo?', 80, 60, 140, 700, '#fff', T, 720);
     qr(x, 80, y + 44, 600, cod); y += 650;
     y = escreve(x, 'Aponte a câmera do celular', 80, y + 12, 46, 600, '#fff', B, 660);
-    y = escreve(x, ACOES ? 'Veja o nível, avise que a água chegou ou peça ajuda.' : 'Veja o nível do rio agora.', 80, y + 6, 40, 400, '#fff', B, 640);
+    y = escreve(x, 'Veja o nível do rio e peça ajuda com sua localização.', 80, y + 6, 40, 400, '#fff', B, 640);
     if (pt) { y = escreve(x, pt.nome, 80, y + 26, 54, 700, '#fff', T, 640); if (L) escreve(x, `A água chega aqui com o rio em ${metros(pt.cota_cm)}\u00a0m`, 80, y, 38, 600, '#fff', B, 640); }
     escreve(x, 'Em perigo, ligue 193', 80, H - 300, 92, 700, '#fff', T, 760); escreve(x, `Defesa Civil de Dom Pedrito, WhatsApp ${NUM}`, 80, H - 180, 42, 600, '#fff', B, 660); return;
   }
@@ -653,6 +688,34 @@ $('gps').onclick = () => {
   }, () => diz(CFG.previa ? 'A localização não funciona nesta prévia, só no site. Escreva o endereço.' : 'Não deu para pegar a localização. Libere no celular ou escreva o endereço.'), {enableHighAccuracy:true, timeout:15000, maximumAge:30000});
 };
 
+/* pedido de ajuda: um toque pega a localização e abre o WhatsApp com a mensagem pronta */
+const linkAjuda = () => `https://wa.me/${CFG.whatsapp}?text=${encodeURIComponent(recado())}`;
+function recado() {
+  const x = id => $('d-' + id).value.trim(), L = ['*PRECISO DE AJUDA*'], ag = Math.floor(Date.now()/1000), end = [x('rua'), x('bairro')].filter(Boolean).join(', ');
+  if (P) L.push(`Placa: ${P.nome} (${P.id})`);
+  if (lugar) L.push(`Mapa: https://maps.google.com/?q=${lugar.lat.toFixed(6)},${lugar.lon.toFixed(6)} (precisão ${lugar.prec} m)`);
+  if (end || !lugar) L.push('Endereço: ' + (end || '(escreva aqui)'));
+  if (x('pessoas')) L.push('Pessoas: ' + x('pessoas'));
+  if (x('obs')) L.push('Dificuldade para sair: ' + x('obs'));
+  if (x('agua')) L.push('Água: ' + x('agua').toLowerCase());
+  if (E && E.u) L.push(`Rio: ${metros(E.u[1])} m, medição das ${hora(E.u[0])} de ${data(E.u[0])}`);
+  L.push(`Enviado às ${hora(ag)} de ${data(ag)}`);
+  return L.join('\n');
+}
+function ajuda() { $('recado').textContent = recado(); $('pede').href = linkAjuda(); }
+$('dados').addEventListener('input', ajuda);
+$('dados').addEventListener('submit', ev => ev.preventDefault());
+$('pede').addEventListener('click', ev => {
+  ajuda();
+  if (CFG.previa || lugar || !navigator.geolocation) return;          // o link já está completo
+  ev.preventDefault(); $('pede-diz').textContent = 'Pegando sua localização. Permita no celular.';
+  let foi = false; const vai = t => { if (foi) return; foi = true; $('pede-diz').textContent = t; ajuda(); location.href = $('pede').href; };
+  navigator.geolocation.getCurrentPosition(
+    p => { lugar = {lat:p.coords.latitude, lon:p.coords.longitude, prec:Math.round(p.coords.accuracy)}; vai('Localização na mensagem. Agora é só enviar no WhatsApp.'); },
+    () => vai('Sem localização. Escreva seu endereço na mensagem.'), {enableHighAccuracy:true, timeout:10000, maximumAge:60000});
+  setTimeout(() => vai('Sem localização. Escreva seu endereço na mensagem.'), 15000);
+});
+
 /* placa: ?p=codigo diz em que ponto da cidade a pessoa está (pontos.json) */
 function placa() {
   $('ponto').hidden = !P; if (!P) return;
@@ -671,7 +734,7 @@ function mostra() {
   else if (ex && ex !== 'placa') { const [u, r] = {normal:[424,0], atencao:[968,8], alerta:[1046,11], baixando:[1085,-6]}[ex], f = ult(D.sace.serie)[0], g = s => s.map(([t]) => [t, Math.round(Math.min(1240, Math.max(410, u + r*(t - f)/3600)))]); d = {...D, sace:{...D.sace, serie:g(D.sace.serie)}, defesa:{...D.defesa, serie:g(D.defesa.serie)}}; }
   E = calcula(d, ag); E.exemplo = !!ex;
   P = ex === 'placa' ? {id:'exemplo', nome:'Placa de exemplo', cota_cm:1150} : PONTOS.find(p => p.id === new URLSearchParams(location.search).get('p')) || null;
-  topo(); heroi(); placa(); preparaAcao(); frase(); curva(); tabela();
+  topo(); heroi(); placa(); ajuda(); preparaAcao(); frase(); curva(); tabela();
   $('selo').hidden = !(ex || CFG.teste); $('selo').textContent = ex ? 'Exemplo, não é a situação real' : 'Versão de teste';
   $('nota').textContent = E.est || E.fonte === 'defesa' ? `Linha cheia: SACE. Pontilhado no fim: estimativa pela Defesa Civil RS.` : 'Medições do SACE a cada 15 minutos.';
   const c = d.sace; $('chuva').textContent = !ex && c.chuva24 !== null && c.chuva24 !== undefined ? `Choveu ${String(c.chuva72).replace('.',',')} mm em três dias na estação, ${String(c.chuva24).replace('.',',')} mm nas últimas 24 horas.` : '';
@@ -697,17 +760,18 @@ async function busca() {
 
 /* preparo da página */
 $('destino').innerHTML = `Sua mensagem vai para<b>${NUM}</b>${CFG.whatsappNome}, WhatsApp`;
-const ACOES = CFG.cadastro && (CFG.previa || CFG.cadastroConfirmado);
+$('pede-num').textContent = `Vai para ${NUM}, ${CFG.whatsappNome}`; ajuda();
+const ACOES = CFG.cadastro && CFG.cadastroConfirmado;
 $('acao').hidden = !ACOES; $('confirma').hidden = CFG.cadastroConfirmado; preparaAcao();
 fetch('pontos.json').then(r => r.json()).then(l => { PONTOS = l; const s = $('formato'); l.forEach(p => s.add(new Option('Placa: ' + p.nome, 'placa:' + p.id))); if (CFG.previa) s.add(new Option('Placa de um ponto (exemplo)', 'placa:exemplo')); if (E) mostra(); }).catch(() => {});
 $('codigo').textContent = `<iframe src="${publico ? SITE : 'https://ENDERECO-DO-SITE/'}?quadro" title="Nível do rio Santa Maria" style="width:100%;height:700px;border:0"></iframe>`;
 if (CFG.teste) $('legal').textContent = 'Versão de teste, ainda não validada pela Defesa Civil de Dom Pedrito. Este app não substitui as ordens da Defesa Civil.';
-if (/[?&]quadro/.test(location.search)) for (const i of ['grafico','fazer','acao','partilha','fontes']) $(i).hidden = true;
+if (/[?&]quadro/.test(location.search)) for (const i of ['grafico','fazer','ajuda','acao','partilha','fontes','barra']) $(i).hidden = true;
 $('exemplo').onchange = mostra;
 let largura = 0; const vigia = new ResizeObserver(() => { const w = $('cena').clientWidth; if (E && w !== largura) { largura = w; heroi(); curva(); } }); vigia.observe($('cena'));
 if (document.fonts) Promise.all(['700 90px "Barlow Condensed"','600 30px "Barlow Condensed"','600 30px Barlow','400 30px Barlow'].map(f => document.fonts.load(f))).then(() => E && carta()).catch(() => {});
 addEventListener('load', () => E && carta());
-busca().then(() => { if (CFG.previa && D) { $('previa').hidden = false; $('previa-txt').textContent = `Prévia com dados reais congelados às ${hora(D.gerado_em)} de ${data(D.gerado_em)}. Não se atualiza. Mensagem enviada pelo WhatsApp chega de verdade na Defesa Civil.`; } });
+busca().then(() => { if (CFG.previa && D) { $('previa').hidden = false; $('previa-txt').textContent = `Prévia com dados reais congelados às ${hora(D.gerado_em)} de ${data(D.gerado_em)}. Não se atualiza. A mensagem de ajuda chega de verdade na Defesa Civil.`; } });
 if (!CFG.previa) {
   setInterval(() => document.hidden || busca(), 120000);
   document.addEventListener('visibilitychange', () => document.hidden || busca());
