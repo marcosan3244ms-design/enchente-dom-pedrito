@@ -30,8 +30,8 @@ jobs:
         env:
           ENDERECO: ${{ steps.pages.outputs.base_url }}
         run: |
-          python3 coletor/monta.py --saida pronto --url "$ENDERECO/"
-          python3 coletor/coleta.py --saida pronto/dados.json --anterior "$ENDERECO/dados.json"
+          python3 coletor/monta.py --saida pronto --url "$ENDERECO/" --versao "${GITHUB_SHA::7}"
+          python3 coletor/coleta.py --saida pronto/dados.json --anterior "$ENDERECO/dados.json" --versao "${GITHUB_SHA::7}"
       - uses: actions/upload-pages-artifact@v5
         with:
           path: pronto

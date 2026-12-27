@@ -237,6 +237,7 @@ def principal():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--saida", required=True)
     p.add_argument("--anterior", help="dados.json já publicado (endereço ou arquivo)")
+    p.add_argument("--versao", default="", help="versão do site, para a página aberta saber que mudou")
     p.add_argument("--agora", type=int, help="para testes: hora em segundos")
     p.add_argument("--arquivos", help="para testes: pasta com cota.csv, chuva.csv e defesa.json")
     a = p.parse_args()
@@ -255,6 +256,8 @@ def principal():
             lambda: consulta_defesa(agora),
         )
     dados = monta(agora, *fontes, anterior(a.anterior))
+    if a.versao:
+        dados["versao"] = a.versao
     with open(a.saida, "w", encoding="utf-8") as f:
         json.dump(dados, f, ensure_ascii=False, separators=(",", ":"))
     for nome in ("sace", "defesa"):

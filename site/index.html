@@ -48,6 +48,7 @@ label{display:block;font-weight:600}
 <script>
 const CFG = {
   url: '{{URL}}',              // endereço público do site; vazio na prévia
+  versao: '{{VERSAO}}',         // preenchida na montagem; se mudar, a página aberta recarrega
   previa: false,               // true: dados congelados e exemplos das outras situações
   teste: true,                 // mostra "Versão de teste" até a Defesa Civil validar
   cadastro: true,              // avisar que a água chegou e receber avisos pelo endereço (além do pedido de ajuda)
@@ -750,6 +751,9 @@ async function busca() {
     const r = await fetch(CFG.previa ? 'dados.json' : 'dados.json?' + Math.floor(Date.now()/60000), {cache:'no-store', signal: corta.signal});
     if (!r.ok) throw 0; D = await r.json(); rede = true;
     try { localStorage.setItem('rio', JSON.stringify(D)); } catch (e) {}
+    if (D.versao && CFG.versao && D.versao !== CFG.versao && !document.querySelector('input:focus,select:focus')) try {
+      if (sessionStorage.getItem('versao') !== D.versao) { sessionStorage.setItem('versao', D.versao); const u = new URL(location.href); u.searchParams.set('v', D.versao); location.replace(u.href.replace('quadro=&', 'quadro&')); return; }
+    } catch (e) {}
   } catch (e) {
     rede = false; if (!D) try { D = JSON.parse(localStorage.getItem('rio')); } catch (e2) {}
     if (!D) { $('sit').textContent = 'Sem conexão'; $('rel').textContent = 'Não deu para buscar o nível. A página tenta de novo sozinha. Em perigo, ligue 193.'; }

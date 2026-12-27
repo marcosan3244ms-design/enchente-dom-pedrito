@@ -12,7 +12,7 @@ import shutil
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 
 
-def monta(saida, url="", previa=False):
+def monta(saida, url="", previa=False, versao=""):
     if url and not url.endswith("/"):
         url += "/"
     if os.path.exists(saida):
@@ -29,7 +29,7 @@ def monta(saida, url="", previa=False):
                 os.remove(os.path.join(saida, nome))
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "previa.html"), encoding="utf-8") as f:
             html = html.replace("</body>", f.read() + "</body>")  # guarda o que foi digitado se a prévia recarregar
-    html = html.replace("{{URL}}", url)
+    html = html.replace("{{URL}}", url).replace("{{VERSAO}}", versao)
     with open(caminho, "w", encoding="utf-8") as f:
         f.write(html)
 
@@ -39,7 +39,8 @@ if __name__ == "__main__":
     p.add_argument("--saida", required=True)
     p.add_argument("--url", default="")
     p.add_argument("--previa", action="store_true")
+    p.add_argument("--versao", default="")
     a = p.parse_args()
     if not a.previa and not a.url.startswith("http"):
         p.error("informe --url ou use --previa")
-    monta(a.saida, a.url, a.previa)
+    monta(a.saida, a.url, a.previa, a.versao)
