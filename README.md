@@ -1,4 +1,4 @@
-# Nível do rio em Dom Pedrito
+# Rio Santa Maria Dom Pedrito
 
 Site para celular que mostra o nível do rio Santa Maria em Dom Pedrito (RS), se está subindo ou baixando e o que fazer em caso de enchente.
 

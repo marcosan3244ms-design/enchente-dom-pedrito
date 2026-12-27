@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nível do rio em Dom Pedrito</title>
+<title>Rio Santa Maria Dom Pedrito: nível de agora</title>
 <meta name="claude:search" content="Página para celular com o nível do rio Santa Maria em Dom Pedrito: situação (normal, atenção, alerta ou inundação), se o rio sobe ou baixa, gráfico de três dias, o que fazer e telefones de emergência. Tem cadastro de aviso por endereço e WhatsApp e imagens prontas para redes sociais. Mostra uma régua de rio sobre fundo colorido. Também chamada de app de enchente ou monitor do rio.">
 <meta name="description" content="Veja agora o nível do rio Santa Maria em Dom Pedrito, se está subindo ou baixando e o que fazer.">
 <meta name="theme-color" content="#14191c">
@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
-<meta property="og:title" content="Nível do rio Santa Maria em Dom Pedrito">
+<meta property="og:title" content="Rio Santa Maria Dom Pedrito: nível de agora">
 <meta property="og:description" content="Toque para ver a medição de agora, se o rio está subindo ou baixando e o que fazer.">
 <meta property="og:url" content="{{URL}}">
 <meta property="og:image" content="{{URL}}icones/compartilhar.png">
@@ -112,7 +112,7 @@ const CFG = {
 <section id="agora" aria-labelledby="t1">
   <svg id="cena" aria-hidden="true"></svg>
   <div class="miolo txt" aria-live="polite">
-    <h1 id="t1"><span>Rio Santa Maria em Dom Pedrito</span><i id="sit" style="font-style:normal">Carregando</i></h1>
+    <h1 id="t1"><span>Rio Santa Maria<br>Dom Pedrito</span><i id="sit" style="font-style:normal">Carregando</i></h1>
     <p id="nivel"></p>
     <p id="atual" aria-live="off"></p>
     <p id="rel"></p>
@@ -496,7 +496,7 @@ function topo() {
       : '<b>Confirme com a Defesa Civil:</b> na última comparação, esta estação não bateu com o SACE.')
     : E.fonte === 'defesa' ? outra('SACE, medição oficial', us) : outra('Defesa Civil RS', uf);
   if (!rede) $('apoio').innerHTML += ' <b>Você está sem internet. Este é o último dado recebido.</b>';
-  document.title = u ? `${metros(u[1])} m às ${hora(u[0])}, ${NOMES[E.sit].toLowerCase()}: rio em Dom Pedrito` : 'Nível do rio em Dom Pedrito';
+  document.title = u ? `${metros(u[1])} m às ${hora(u[0])}, ${NOMES[E.sit].toLowerCase()}: Rio Santa Maria Dom Pedrito` : 'Rio Santa Maria Dom Pedrito: nível de agora';
 }
 
 /* gráfico */
@@ -573,8 +573,8 @@ function tabela() {
 const link = () => publico ? SITE : '(o endereço do site entra aqui)';
 function mensagem() {
   const {u} = E;
-  if (!u) return `Rio Santa Maria, Dom Pedrito: sem medição recente. Em perigo, ligue 193.\n${link()}`;
-  return `*Rio Santa Maria, Dom Pedrito*\n*${metros(u[1])} m, ${NOMES[E.sit].toLowerCase()}*\nMedição das ${hora(u[0])} de ${data(u[0])}. ${E.rel}. ${E.tend ? E.tend + '.' : ''}\n\nVeja o nível de agora: ${link()}\nPrecisa de ajuda? Ligue 193 ou peça aqui: ${publico ? SITE + '#ajuda' : link()}`;
+  if (!u) return `Rio Santa Maria Dom Pedrito: sem medição recente. Em perigo, ligue 193.\n${link()}`;
+  return `*Rio Santa Maria Dom Pedrito*\n*${metros(u[1])} m, ${NOMES[E.sit].toLowerCase()}*\nMedição das ${hora(u[0])} de ${data(u[0])}. ${E.rel}. ${E.tend ? E.tend + '.' : ''}\n\nVeja o nível de agora: ${link()}\nPrecisa de ajuda? Ligue 193 ou peça aqui: ${publico ? SITE + '#ajuda' : link()}`;
 }
 const FONTE = () => E.fonte === 'defesa' ? 'Defesa Civil RS, na régua do SACE' : 'SACE, Serviço Geológico do Brasil';
 const legenda = () => mensagem().replace(/\*/g, '') + `\n\nFonte: ${FONTE()}.\n#DomPedrito #RioSantaMaria #DefesaCivil`;
@@ -622,7 +622,7 @@ function carta() {
   if (sem) { escreve(x, 'Sem medição recente. A imagem volta quando chegar uma nova leitura.', 60, 200, 80, 700, '#fff', T, 900); return; }
   x.save(); x.beginPath(); x.rect(0, 0, W, alt); x.clip(); pinta(x, cena(W, alt, E.u[1]/100, 2.5, cor, 0, 640)); x.restore();
   let y = fmt === 'story' ? 190 : 34;
-  y = escreve(x, 'Rio Santa Maria em Dom Pedrito', 60, y, 42, 600, cor.sobre, B, 640); y = escreve(x, NOMES[E.sit], 60, y - 6, 150, 700, cor.sobre, T);
+  y = escreve(x, 'Rio Santa Maria Dom Pedrito', 60, y, 42, 600, cor.sobre, B, 640); y = escreve(x, NOMES[E.sit], 60, y - 6, 150, 700, cor.sobre, T);
   y = escreve(x, metros(E.u[1]), 56, y - 24, 252, 700, cor.sobre, T); escreve(x, 'm', 68 + x.measureText(metros(E.u[1])).width, y - 110*1.12, 110, 600, cor.sobre, T); y = escreve(x, E.rel, 60, y + 34, 54, 600, cor.sobre, B, 540); if (E.tend) escreve(x, E.tend, 60, y + 18, 54, 600, cor.sobre, B, 540);
   x.fillStyle = '#fff'; x.fillRect(0, alt, W, pe); const an = partes(E.u[0]).year;
   y = escreve(x, `Medição das ${hora(E.u[0])}`, 60, alt + 20, 84, 700, '#14191c', T, 700); y = escreve(x, `de ${data(E.u[0])}/${an}`, 60, y - 14, 84, 700, '#14191c', T, 700);
@@ -787,7 +787,7 @@ $('pede-num').textContent = `Vai para ${NUM}, ${CFG.whatsappNome}`; ajuda();
 const ACOES = CFG.cadastro && CFG.cadastroConfirmado;
 $('acao').hidden = !ACOES; $('confirma').hidden = CFG.cadastroConfirmado; preparaAcao();
 fetch('pontos.json').then(r => r.json()).then(l => { PONTOS = l; const s = $('formato'); l.forEach(p => s.add(new Option('Placa: ' + p.nome, 'placa:' + p.id))); if (CFG.previa) s.add(new Option('Placa de um ponto (exemplo)', 'placa:exemplo')); if (E) mostra(); }).catch(() => {});
-$('codigo').textContent = `<iframe src="${publico ? SITE : 'https://ENDERECO-DO-SITE/'}?quadro" title="Nível do rio Santa Maria" style="width:100%;height:760px;border:0"></iframe>`;
+$('codigo').textContent = `<iframe src="${publico ? SITE : 'https://ENDERECO-DO-SITE/'}?quadro" title="Rio Santa Maria Dom Pedrito" style="width:100%;height:760px;border:0"></iframe>`;
 if (CFG.teste) $('legal').textContent = 'Versão de teste, ainda não validada pela Defesa Civil de Dom Pedrito. Este app não substitui as ordens da Defesa Civil.';
 if (/[?&]quadro/.test(location.search)) { document.body.style.padding = 0; for (const i of ['grafico','fazer','ajuda','acao','partilha','fontes','barra']) $(i).hidden = true; }
 $('exemplo').onchange = mostra;
