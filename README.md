@@ -25,7 +25,7 @@ O que o site mostra quando uma estação falha:
 - `coletor/coleta.py` lê as duas fontes e grava `dados.json`. Se uma falhar, mantém a última medição boa com a hora original.
 - `coletor/monta.py` prepara a pasta do site com o endereço público.
 - `coletor/historico.py` guarda todas as medições do SACE em `historico/`, uma vez por dia. O SACE só mostra cerca de 15 dias.
-- `.github/workflows/atualiza.yml` roda a coleta a cada 10 minutos e atualiza o site. O GitHub pode atrasar alguns minutos.
+- `.github/workflows/atualiza.yml` roda a coleta a cada 10 minutos e atualiza o site. Cada execução chama a próxima; o agendador do GitHub, que atrasa muito em repositório novo, só recomeça a corrente se ela parar. Para desligar: aba Actions, "Atualiza o nível do rio", menu "...", "Disable workflow".
 - `.github/workflows/historico.yml` guarda o histórico e falha se o SACE parar por mais de 12 horas, o que gera um e-mail para o dono do repositório.
 
 A página busca dados novos a cada 2 minutos enquanto está aberta e abre sem internet com a última medição recebida.
