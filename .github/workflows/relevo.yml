@@ -1,0 +1,26 @@
+name: Recorta o relevo da cidade (uma vez)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  relevo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v6
+      - name: Instala o GDAL
+        run: sudo apt-get update -q && sudo apt-get install -yq gdal-bin
+      - name: Lê e recorta
+        env:
+          RELEVO_TEMP: ${{ runner.temp }}/relevo
+        run: df -h / "$RUNNER_TEMP" && python3 coletor/relevo.py
+      - name: Guarda no ramo relevo
+        run: |
+          rm -f mapa/*.aux.xml
+          git config user.name "coletor do rio"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B relevo
+          git add mapa/relevo-cidade.tif
+          git commit -m "Relevo da cidade, CPRM 2014"
+          git push -f origin relevo
