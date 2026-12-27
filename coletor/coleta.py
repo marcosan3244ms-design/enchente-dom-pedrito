@@ -89,8 +89,24 @@ def limpa_nivel(serie, agora):
     return boa
 
 
+def emparelha(defesa, sace):
+    """[(hora, Defesa Civil, SACE)] em cada medição do SACE.
+
+    As duas estações medem em minutos diferentes: o valor da Defesa Civil é o da reta entre
+    a leitura de antes e a de depois, se elas estão a até 1 hora uma da outra.
+    """
+    pares, i = [], 0
+    for t, s in sace:
+        while i + 1 < len(defesa) and defesa[i + 1][0] < t:
+            i += 1
+        (t0, v0), (t1, v1) = defesa[i], defesa[min(i + 1, len(defesa) - 1)]
+        if t0 <= t <= t1 and t1 - t0 <= 3600:
+            pares.append((t, v0 + (v1 - v0) * (t - t0) / max(1, t1 - t0), s))
+    return pares
+
+
 def compara(defesa, sace):
-    """Compara as duas estações nos horários em que as duas mediram.
+    """Compara as duas estações no período em que as duas mediram.
 
     Devolve (diferença, acerto, situação). O acerto, em cm, encosta a leitura da Defesa Civil
     na régua do SACE pela última hora em comum: assim a troca de estação não cria degrau, e o
@@ -99,13 +115,12 @@ def compara(defesa, sace):
     Situação: "ok"; "diferem", quando a diferença é grande ou muda demais; "sace_travou" ou
     "defesa_travou", quando uma repete o mesmo número enquanto a outra anda.
     """
-    oficial = dict(map(tuple, sace))
-    pares = [(t, v, oficial[t]) for t, v in defesa if t in oficial]
+    pares = emparelha(defesa, sace)
     if not pares:
         return None, 0, "ok"
     fim = pares[-1][0]
     ultimas = lambda h: [p for p in pares if p[0] >= fim - h * 3600]
-    meio = lambda ps: statistics.median(v - s for _, v, s in ps)
+    meio = lambda ps: statistics.mean(v - s for _, v, s in ps)
     dif = meio(ultimas(1))
 
     def presa(i, j):
