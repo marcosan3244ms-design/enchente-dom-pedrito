@@ -35,10 +35,22 @@ A página busca dados novos a cada 2 minutos enquanto está aberta e abre sem in
 No bloco `CFG`, no começo do arquivo:
 
 - `teste`: mude para `false` quando a Defesa Civil validar.
-- `cadastroConfirmado`: mude para `true` quando a Defesa Civil aceitar receber os cadastros por endereço. Antes disso a seção não aparece no site.
-- `whatsapp` e `whatsappNome`: número que recebe os cadastros.
+- `cadastroConfirmado`: mude para `true` quando a Defesa Civil aceitar receber as mensagens. Antes disso as três ações (avisar que a água chegou, pedir ajuda e receber avisos) não aparecem no site.
+- `whatsapp` e `whatsappNome`: número que recebe as mensagens.
 
-O site não guarda dados de ninguém. O cadastro abre o WhatsApp da própria pessoa com a mensagem pronta.
+## Placas com QR code
+
+O QR geral leva só o endereço do site. O de uma placa leva também o código do lugar: `?p=codigo`. Quem lê vê aquele ponto e avisa que a água chegou sem escrever o endereço.
+
+Os pontos ficam em `site/pontos.json`:
+
+```json
+[{"id": "escola-1", "nome": "Nome do lugar", "cota_cm": 1150}]
+```
+
+`cota_cm` é o nível do rio, na régua do SACE, em que a água chega ali. Só preencha com medição ou marca de enchente conferida; sem isso, use `null`. Cada ponto da lista ganha a sua placa em "Compartilhe", no próprio site.
+
+O site não guarda dados de ninguém. As mensagens abrem no WhatsApp da própria pessoa, com o texto pronto e, se ela permitir, a localização.
 
 ## Testes
 
