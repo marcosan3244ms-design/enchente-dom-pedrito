@@ -1,0 +1,39 @@
+name: Atualiza o nível do rio
+on:
+  schedule:
+    - cron: "4-59/10 * * * *"   # a cada 10 minutos
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+      url: ${{ steps.entrega.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: pages
+        uses: actions/configure-pages@v6
+      - name: Testa o coletor
+        if: github.event_name == 'push'
+        run: python3 -m unittest testes/test_coleta.py
+      - name: Coleta as medições e monta o site
+        env:
+          ENDERECO: ${{ steps.pages.outputs.base_url }}
+        run: |
+          python3 coletor/monta.py --saida pronto --url "$ENDERECO/"
+          python3 coletor/coleta.py --saida pronto/dados.json --anterior "$ENDERECO/dados.json"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: pronto
+      - id: entrega
+        uses: actions/deploy-pages@v5

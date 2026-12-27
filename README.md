@@ -1,0 +1,49 @@
+# Nível do rio em Dom Pedrito
+
+Site para celular que mostra o nível do rio Santa Maria em Dom Pedrito (RS), se está subindo ou baixando e o que fazer em caso de enchente.
+
+**Versão de teste.** Ainda não validada pela Defesa Civil de Dom Pedrito e não substitui as ordens dela. Em perigo, ligue 193.
+
+## De onde vêm os números
+
+| Fonte | Papel | O que mede |
+|---|---|---|
+| [SACE, Serviço Geológico do Brasil](https://sace.sgb.gov.br/niveis/relatorio.php?bacia=uruguai&pm=68&s=328&sr=327) | oficial | nível na régua, em cm, a cada 15 minutos; chega em lotes, cerca de uma vez por hora |
+| [Defesa Civil RS, estação DCRS065](https://redehidrometeorologica.defesacivil.rs.gov.br/Estacao/DCRS-00065) | apoio | altitude da água, em metros, convertida para a régua do SACE |
+
+Cotas do SACE: atenção 9,40 m, alerta 10,20 m, inundação 11,00 m.
+
+O que o site mostra quando uma estação falha:
+
+- SACE sem medição há mais de 2 horas: entra a Defesa Civil, marcada como estimativa.
+- Defesa Civil fora: só o SACE, por até 3 horas.
+- As duas diferem mais de 15 cm: o SACE, com aviso para considerar o nível mais alto.
+- As duas paradas: "Sem medição recente", sem número em destaque.
+
+## Como funciona
+
+- `coletor/coleta.py` lê as duas fontes e grava `dados.json`. Se uma falhar, mantém a última medição boa com a hora original.
+- `coletor/monta.py` prepara a pasta do site com o endereço público.
+- `coletor/historico.py` guarda todas as medições do SACE em `historico/`, uma vez por dia. O SACE só mostra cerca de 15 dias.
+- `.github/workflows/atualiza.yml` roda a coleta a cada 10 minutos e atualiza o site. O GitHub pode atrasar alguns minutos.
+- `.github/workflows/historico.yml` guarda o histórico e falha se o SACE parar por mais de 12 horas, o que gera um e-mail para o dono do repositório.
+
+A página busca dados novos a cada 2 minutos enquanto está aberta e abre sem internet com a última medição recebida.
+
+## O que dá para mudar em `site/index.html`
+
+No bloco `CFG`, no começo do arquivo:
+
+- `teste`: mude para `false` quando a Defesa Civil validar.
+- `cadastroConfirmado`: mude para `true` quando a Defesa Civil aceitar receber os cadastros por endereço. Antes disso a seção não aparece no site.
+- `whatsapp` e `whatsappNome`: número que recebe os cadastros.
+
+O site não guarda dados de ninguém. O cadastro abre o WhatsApp da própria pessoa com a mensagem pronta.
+
+## Testes
+
+```
+python3 -m unittest testes/test_coleta.py
+```
+
+Fontes Barlow e Barlow Condensed sob licença OFL (`site/fontes/LICENCA-OFL.txt`). Gerador de QR code de Kazuhiko Arase, licença MIT (`site/qrcode.js`).

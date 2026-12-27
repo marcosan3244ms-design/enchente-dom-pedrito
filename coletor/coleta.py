@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""Coleta o nível do rio Santa Maria em Dom Pedrito e grava dados.json para o site.
+
+Fonte oficial: SACE (Serviço Geológico do Brasil), nível em centímetros na régua.
+Fonte de apoio: Defesa Civil RS, estação DCRS065, nível em metros de altitude.
+
+Se uma fonte falhar, a última medição boa é mantida com a hora original. O site
+calcula a idade de cada medição e avisa quando ela está velha.
+Usa só a biblioteca padrão do Python.
+"""
+import argparse
+import json
+import os
+import statistics
+import sys
+import time
+import urllib.request
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+FUSO = ZoneInfo("America/Sao_Paulo")
+COTAS = {"atencao": 940, "alerta": 1020, "inundacao": 1100}  # cm, SACE
+
+SACE = "https://sace.sgb.gov.br/niveis/api/dados/uruguai_68_{}.csv"
+DEFESA = "https://redehidrometeorologica.defesacivil.rs.gov.br/graphql"
+ESTACAO = "DCRS-00065"
+
+JANELA_H = 72          # horas de histórico enviadas ao site
+MAX_CM = 2000          # acima disso a leitura é descartada
+SALTO_CM = 100         # salto entre duas leituras seguidas que precisa de confirmação
+MAX_DIVERGENCIA = 15   # cm; acima disso o site avisa que as duas estações não batem
+
+# Diferença entre a altitude (Defesa Civil) e a régua (SACE), em metros, conforme o nível.
+# Tirada de 175 leituras horárias das duas estações entre 20 e 27/12/2026.
+# A diferença cresce na cheia, por isso não é um número só.
+CURVA = [
+    (120.45, 116.28), (121.60, 116.25), (122.50, 116.245), (124.00, 116.26),
+    (125.60, 116.265), (126.20, 116.28), (126.70, 116.30), (127.30, 116.33),
+    (127.80, 116.36), (128.10, 116.405), (128.30, 116.425), (128.39, 116.42),
+]
+
+CONSULTA = """query Historic($stationCode: String!, $startDate: String!, $endDate: String!, $interval: QueryInterval) {
+  historic(
+    system: Qualle_Hidrometeorologia
+    client: "casa-militar-defesa-civil-rs"
+    stationCode: $stationCode
+    startDate: $startDate
+    endDate: $endDate
+    interval: $interval
+    opts: {ordenacao: ASC}
+  )
+}"""
+
+
+def epoch(texto):
+    """'2026-12-27 09:30:00' ou '2026-12-27T09:00:00.000', hora local -> segundos."""
+    limpo = texto.strip().replace("T", " ")[:19]
+    return int(datetime.strptime(limpo, "%Y-%m-%d %H:%M:%S").replace(tzinfo=FUSO).timestamp())
+
+
+def le_csv(texto):
+    """CSV do SACE: data_hora_medicao;indice"""
+    serie = []
+    for linha in texto.splitlines()[1:]:
+        partes = linha.split(";")
+        if len(partes) != 2:
+            continue
+        try:
+            serie.append((epoch(partes[0]), float(partes[1].replace(",", "."))))
+        except ValueError:
+            continue
+    return sorted(set(serie))
+
+
+def limpa_nivel(serie, agora):
+    """Tira leituras impossíveis e saltos de uma leitura só (falha de sensor).
+
+    Um salto na última leitura só entra quando a leitura seguinte confirmar.
+    """
+    serie = [(t, v) for t, v in serie if 0 < v <= MAX_CM and t <= agora + 600]
+    boa = []
+    for i, (t, v) in enumerate(serie):
+        antes = boa[-1][1] if boa else None
+        depois = serie[i + 1][1] if i + 1 < len(serie) else None
+        if antes is not None and abs(v - antes) > SALTO_CM:
+            if depois is None or abs(depois - v) > SALTO_CM:
+                continue
+        boa.append((t, v))
+    return boa
+
+
+def diferenca(alt):
+    """Altitude -> diferença para a régua do SACE, em metros."""
+    if alt <= CURVA[0][0]:
+        return CURVA[0][1]
+    for (a0, d0), (a1, d1) in zip(CURVA, CURVA[1:]):
+        if alt <= a1:
+            return d0 + (d1 - d0) * (alt - a0) / (a1 - a0)
+    return CURVA[-1][1]
+
+
+def converte(alt):
+    """Altitude em metros -> centímetros na régua do SACE."""
+    return (alt - diferenca(alt)) * 100
+
+
+def baixa(url, corpo=None, tentativas=2, limite=25):
+    cab = {"User-Agent": "nivel-do-rio-dom-pedrito/1.0 (app comunitario de enchente)"}
+    dados = None
+    if corpo is not None:
+        cab["Content-Type"] = "application/json"
+        dados = json.dumps(corpo).encode()
+    for n in range(tentativas):
+        try:
+            pedido = urllib.request.Request(url, data=dados, headers=cab)
+            with urllib.request.urlopen(pedido, timeout=limite) as r:
+                return r.read().decode("utf-8", "replace")
+        except Exception:
+            if n + 1 == tentativas:
+                raise
+            time.sleep(4)
+
+
+def bloco_sace(txt_cota, txt_chuva, agora):
+    serie = limpa_nivel(le_csv(txt_cota), agora)
+    if not serie:
+        raise ValueError("SACE sem leituras válidas")
+    fim = serie[-1][0]
+    chuva = [(t, v) for t, v in le_csv(txt_chuva or "") if 0 <= v < 200 and t <= fim]
+    soma = lambda h: round(sum(v for t, v in chuva if t > fim - h * 3600), 1) if chuva else None
+    return {
+        "ok": True,
+        "serie": [[t, round(v)] for t, v in serie if t >= fim - JANELA_H * 3600],
+        "chuva24": soma(24),
+        "chuva72": soma(72),
+    }
+
+
+def bloco_defesa(respostas, sace, agora):
+    pontos = {}
+    for r in respostas:
+        if r.get("errors"):
+            raise ValueError(r["errors"][0].get("message", "erro da Defesa Civil"))
+        for i in ((r.get("data") or {}).get("historic") or {}).get("items") or []:
+            alt = i.get("rio_nivel")
+            if isinstance(alt, (int, float)) and 100 < alt < 160:
+                pontos[epoch(i["ts"])] = float(alt)
+    limpos = limpa_nivel(sorted((t, converte(a)) for t, a in pontos.items()), agora)
+    if not limpos:
+        raise ValueError("Defesa Civil sem leituras")
+    # Compara com o SACE nos mesmos horários das últimas horas e corrige o que sobrar.
+    oficial = dict(map(tuple, sace["serie"])) if sace else {}
+    pares = [v - oficial[t] for t, v in limpos if t in oficial][-8:]
+    div = statistics.median(pares) if pares else None
+    confiavel = div is None or abs(div) <= MAX_DIVERGENCIA
+    ajuste = (div or 0) if confiavel else 0
+    fim = limpos[-1][0]
+    return {
+        "ok": True,
+        "serie": [[t, round(v - ajuste)] for t, v in limpos if t >= fim - JANELA_H * 3600],
+        "altitude_m": round(pontos[fim], 2),
+        "medido_em": fim,
+        "divergencia_cm": None if div is None else round(div),
+        "confiavel": confiavel,
+    }
+
+
+def consulta_defesa(agora):
+    fim = datetime.fromtimestamp(agora, FUSO)
+    fmt = "%Y-%m-%d %H:%M:%S"
+
+    def pede(horas, intervalo):
+        corpo = {
+            "operationName": "Historic",
+            "variables": {
+                "stationCode": ESTACAO,
+                "startDate": (fim - timedelta(hours=horas)).strftime(fmt),
+                "endDate": fim.strftime(fmt),
+                "interval": intervalo,
+            },
+            "query": CONSULTA,
+        }
+        return json.loads(baixa(DEFESA, corpo, tentativas=1))
+
+    respostas = [pede(JANELA_H, "HOUR_1")]
+    try:
+        curta = pede(4, "MINUTE_10")
+        if not curta.get("errors"):
+            respostas.append(curta)
+    except Exception:
+        pass  # a série horária sozinha já serve
+    return respostas
+
+
+def le(caminho):
+    with open(caminho, encoding="utf-8") as f:
+        return f.read()
+
+
+def anterior(origem):
+    if not origem:
+        return {}
+    try:
+        return json.loads(baixa(origem, tentativas=1) if origem.startswith("http") else le(origem))
+    except Exception as e:
+        print(f"aviso: sem dados anteriores ({e})", file=sys.stderr)
+        return {}
+
+
+def monta(agora, cota, chuva, defesa, antes):
+    """cota, chuva e defesa são funções que buscam cada fonte."""
+    saida = {"v": 1, "gerado_em": agora, "cotas": COTAS}
+
+    def tenta(nome, faz):
+        try:
+            saida[nome] = faz()
+        except Exception as e:
+            velho = antes.get(nome) or {"serie": []}
+            saida[nome] = {**velho, "ok": False}
+            print(f"aviso: {nome} falhou: {e}", file=sys.stderr)
+
+    def faz_sace():
+        try:
+            txt_chuva = chuva()
+        except Exception:
+            txt_chuva = ""
+        return bloco_sace(cota(), txt_chuva, agora)
+
+    tenta("sace", faz_sace)
+    tenta("defesa", lambda: bloco_defesa(defesa(), saida["sace"], agora))
+    if not saida["sace"]["serie"] and not saida["defesa"]["serie"]:
+        raise SystemExit("nenhuma fonte respondeu e não há dados anteriores")
+    return saida
+
+
+def principal():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--saida", required=True)
+    p.add_argument("--anterior", help="dados.json já publicado (endereço ou arquivo)")
+    p.add_argument("--agora", type=int, help="para testes: hora em segundos")
+    p.add_argument("--arquivos", help="para testes: pasta com cota.csv, chuva.csv e defesa.json")
+    a = p.parse_args()
+    agora = a.agora or int(time.time())
+    if a.arquivos:
+        pasta = a.arquivos
+        fontes = (
+            lambda: le(os.path.join(pasta, "cota.csv")),
+            lambda: le(os.path.join(pasta, "chuva.csv")),
+            lambda: json.loads(le(os.path.join(pasta, "defesa.json"))),
+        )
+    else:
+        fontes = (
+            lambda: baixa(SACE.format("cota")),
+            lambda: baixa(SACE.format("chuva")),
+            lambda: consulta_defesa(agora),
+        )
+    dados = monta(agora, *fontes, anterior(a.anterior))
+    with open(a.saida, "w", encoding="utf-8") as f:
+        json.dump(dados, f, ensure_ascii=False, separators=(",", ":"))
+    for nome in ("sace", "defesa"):
+        s = dados[nome]["serie"]
+        ult = f"{s[-1][1]} cm em {datetime.fromtimestamp(s[-1][0], FUSO):%d/%m %H:%M}" if s else "sem dados"
+        print(f"{nome}: ok={dados[nome]['ok']} {len(s)} leituras, última {ult}")
+
+
+if __name__ == "__main__":
+    principal()
